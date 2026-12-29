@@ -11,9 +11,9 @@
 | 照片 | 照片 |
 |:---:|:---:|
 | ![](doc/Image/robot-side-view.jpg) | ![](doc/Image/robot-top-view.jpg) |
-| **整机侧视**：机械臂展开、末端夹爪；双轮差速 + 万向轮 | **俯视**：主控板、扩展模块与机械臂底座 |
+| **整机侧视** 机械臂展开、末端夹爪；双轮差速 + 万向轮 | **俯视** 主控板、扩展模块与机械臂底座 |
 | ![](doc/Image/robot-front-view.jpg) | ![](doc/Image/robot-oled.jpg) |
-| **正视图**：摄像头云台、前部补光与传感器 | **近景**：OLED 中文菜单、电平转换与扩展接口 |
+| **正视图** 摄像头云台、前部补光与传感器 | **近景** OLED 中文菜单、电平转换与扩展接口 |
 
 ---
 
@@ -31,23 +31,23 @@
 
 ## 功能（下位机）
 
-- **底盘闭环**：编码器测速 + PI 速度环 + 死区前馈，`calibrate speed` 自动标定极性与增益
-- **运动学**：`motor <v> <w>` 给线速度 / 角速度，里程计与航向积分
-- **机械臂**：末端 (x, z) 坐标逆解，9 档夹爪姿态择优；夹爪开合与腕部旋转独立控制
-- **安全**：PD3 使能开关（100 ms 采样）+ PE0 急停（5 ms 采样），三态锁存，长按 1.5 s 解除
-- **感知**：Mahony 6/9 轴姿态解算、超声波 3 点中值、VREFINT 校准电池电压
-- **双协议**：字符串命令（人机调试）+ HEX 二进制帧（上位机串口集成），`0x01`~`0x0F`
-- **参数持久化**：Flash Sector 7，`param save` / `load` / `default`
+- **底盘闭环** 编码器测速 + PI 速度环 + 死区前馈，`calibrate speed` 自动标定极性与增益
+- **运动学** `motor <v> <w>` 给线速度 / 角速度，里程计与航向积分
+- **机械臂** 末端 (x, z) 坐标逆解，9 档夹爪姿态择优；夹爪开合与腕部旋转独立控制
+- **安全** PD3 使能开关（100 ms 采样）+ PE0 急停（5 ms 采样），三态锁存，长按 1.5 s 解除
+- **感知** Mahony 6/9 轴姿态解算、超声波 3 点中值、VREFINT 校准电池电压
+- **双协议** 字符串命令（人机调试）+ HEX 二进制帧（上位机串口集成），`0x01`~`0x0F`
+- **参数持久化** Flash Sector 7，`param save` / `load` / `default`
 
 ## 可用于 ROS 上位机
 
 本仓库只包含 STM32F4 核心板固件，不含上位机 ROS 代码；但串口协议按 ROS 节点调用设计，
-这块核心板可直接作为 ROS 机器人的下位机：USART1（115200 8N1）同时提供字符串调试命令
+这块核心板可直接作为 ROS 机器人的下位机，USART1（115200 8N1）同时提供字符串调试命令
 和 HEX 二进制帧（`0x01`~`0x0F`，含 8 字节时间戳与 CRC32）两套接口。
 
 - `0x05` 下发线速度 / 角速度，配合距离式通信看门狗；`0x07`~`0x0A` 控制机械臂末端坐标与夹爪；
   `0x0B` 里程与航向清零，`0x0D` 控制灯光与蜂鸣器，`0x0F` 紧急停车。
-- `0x04` 周期广播与 `0x06` 查询返回同一份 52 字节状态帧：里程计 `(x, y, yaw)`、实测与左右轮速、
+- `0x04` 周期广播与 `0x06` 查询返回同一份 52 字节状态帧，里程计 `(x, y, yaw)`、实测与左右轮速、
   IMU 欧拉角、前后超声波与电池电压，可直接映射为 ROS 的里程计、IMU 与传感器话题。
 - `0x0C` 返回 20 字节安全与底盘诊断（硬件使能、急停锁存、控制源、看门狗计数等）。
 
@@ -64,11 +64,11 @@ bash STM32F4_C30D/Project/CMake/build_check.sh
 
 输出 `Project/CMake/obj/firmware.elf`，判据 `Total: 140, Failed: 0`（与 Keil 工程的
 140 个编译单元一致）。工具链为 armclang（Keil MDK 自带），路径见 `build_check.sh` 头部。
-也可以直接用 Keil 打开 `STM32F4_C30D/Project/MDK-ARM/Project.uvprojx`：
+也可以直接用 Keil 打开 `STM32F4_C30D/Project/MDK-ARM/Project.uvprojx`
 2026-11-30 实编 `Code=159828 RO=50512 RW=136 ZI=110896`，即 ROM 205.5 kB、
 RAM 108.4 kB（192 kB 的一半略多）。
 
-不需要硬件的回归：
+不需要硬件的回归
 
 ```bash
 python STM32F4_C30D/Project/Simulation/test_felis.py   # Felis 引擎 78/78
@@ -77,7 +77,7 @@ python STM32F4_C30D/Project/Simulation/test_sim.py     # cmd_io 输出分流 6/6
 
 ### 生成 bin 并烧录
 
-`build_check.sh` 只产 elf，串口 ISP 烧的是 bin，**必须先转换**：
+`build_check.sh` 只产 elf，串口 ISP 烧的是 bin，**必须先转换** 
 
 ```bash
 /c/Keil_v5/ARM/ARMCLANG/bin/fromelf.exe --bin \
@@ -124,7 +124,7 @@ python STM32F4_C30D/Project/CMake/cmd_verify.py COM7
 | [`doc/02-bsp-architecture.md`](doc/02-bsp-architecture.md) | STM32 侧 BSP 分层、外设接口、命令表、调试 |
 | [`doc/05-arm-kinematics.md`](doc/05-arm-kinematics.md) | 机械臂逆解、可达性判据、工作空间（平台无关） |
 | [`doc/06-oled-ui.md`](doc/06-oled-ui.md) | OLED 界面栅格、字号、反白规则、组件尺寸、各页布局 |
-| [`doc/07-gamepad-control.md`](doc/07-gamepad-control.md) | 手柄遥控操作手册：按键总表、解锁流程、安全边界、故障排查 |
+| [`doc/07-gamepad-control.md`](doc/07-gamepad-control.md) | 手柄遥控操作手册，按键总表、解锁流程、安全边界、故障排查 |
 
 `01-stm32-hardware.md` 记录硬件连接与电气特性，`02-bsp-architecture.md` 记录 BSP 架构与命令协议；
 `05-arm-kinematics.md` 是纯运动学推导，`06-oled-ui.md` 是界面样式规范（改 UI 前先读 `06`）。
@@ -151,7 +151,7 @@ python STM32F4_C30D/Project/CMake/cmd_verify.py COM7
 
 ## 开发状态
 
-### 下位机（STM32F407）—— 已完成
+### 下位机（STM32F407），已完成
 
 已在实物上验证了时钟、串口 DMA、超声波、电池电压校准、OLED、按键、蜂鸣器、
 舵机行程、电机与编码器、IMU、WS2812 尾灯、HEX `0x01`~`0x0E`（回归 23/23）、
@@ -185,7 +185,7 @@ WS2812 走 PC7 + CYCCNT 软件时序，示波器实测位周期 1.25 µs、0 码
 本项目采用 [MIT 许可证](LICENSE)，Copyright (c) 2026 小兔糖糖_OvO (rabbitc999)。第三方组件（STM32 HAL / CMSIS 等）保留各自许可。
 
 简单说，可以自由使用、修改、商用、闭源分发，**唯一义务是保留版权声明与许可声明**。
-软件按「原样」提供、不带任何担保。让机器人动起来之前，请自行确认安全边界与硬件限位
+软件按原样提供、不带任何担保。让机器人动起来之前，请自行确认安全边界与硬件限位
 （尤其是机械臂和底盘的软限位常数，见 `doc/05-arm-kinematics.md` 与 `bsp_arm.h`）。
 
 `Libraries/` 下的 STM32F4 HAL 与 CMSIS 是 ST 原版，遵循 ST 自己的许可，**不在本项目 MIT 范围内**。

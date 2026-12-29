@@ -1,9 +1,9 @@
 # 02 STM32 BSP 架构
 
-> **定位**：BSP 的软件组织方式——模块如何分层、外设资源怎么分配、怎么编译烧录、
+> **定位** BSP 的软件组织方式，模块如何分层、外设资源怎么分配、怎么编译烧录、
 > 任务怎么调度、串口与命令中间件如何协作。
-> **读者**：要在这个工程里加功能的人。
-> **关联**：硬件模块接口见 [03-peripheral-api.md](03-peripheral-api.md)；
+> **读者** 要在这个工程里加功能的人。
+> **关联** 硬件模块接口见 [03-peripheral-api.md](03-peripheral-api.md)；
 > 调试与回归见 [04-debug-and-regression.md](04-debug-and-regression.md)；
 > 引脚见 [01-stm32-hardware.md](01-stm32-hardware.md)。
 
@@ -62,7 +62,7 @@ STM32F4_C30D/
 | `test_felis.py` | Felis 语言回归（78 例） | `python test_felis.py` |
 | `oled_capture/` | **离线把界面渲染成 BMP**，见 `Project/Simulation/oled_capture/README.md` | `cd oled_capture && bash build.sh run 6` |
 
-**OLED 截屏有两条路**，都在 `Project/CMake/`，出图走同一个渲染器：
+**OLED 截屏有两条路**，都在 `Project/CMake/`，出图走同一个渲染器
 
 ```bash
 cd Project/CMake
@@ -73,25 +73,25 @@ bash shot.sh --list             #    列出离线可用的页面
 
 `shot.sh` 是薄封装，真正干活的是同目录的 `oled_shot.py`。
 
-**离线侧（`oled_capture/`）**：直接编译固件里真实的 `bsp_oled.c`、`gui.c`、
+**离线侧（`oled_capture/`）** 直接编译固件里真实的 `bsp_oled.c`、`gui.c`、
 `gui_page.c`，调用各页的 `draw` 回调画进 `s_OledGram`，再逐像素导出 BMP。
-渲染的是**固件自己的绘制代码**，所以看到的和实机一致——改完 UI 不烧板子就能
+渲染的是**固件自己的绘制代码**，所以看到的和实机一致，改完 UI 不烧板子就能
 检查数字宽度、单位对齐、进度条位置、缺字方框。
 
-实现上有个关键点：固件的 `bsp_oled.h` 会 `#include "bsp_system.h"`，后者一次拉进
+实现上有个关键点，固件的 `bsp_oled.h` 会 `#include "bsp_system.h"`，后者一次拉进
 **全部 BSP 模块 + STM32 HAL**，宿主机编不过。`oled_capture/` 下放了同名替代头
 （`bsp_system.h` / `bsp_periph.h` / `bsp_dwt.h`），靠 `-I` 顺序覆盖，**固件源码一行不改**。
 数据来自 `oled_data_stub.c` 的假值（电池 11.51 V、底盘 0.25 m/s 等），只用于看排版。
 
-**实机侧（`oledb` 命令）**：固件只把 1024 字节显存原样发出来，**不做任何图片编码**，
-BMP/PNG 都在 PC 端生成。协议：
+**实机侧（`oledb` 命令）** 固件只把 1024 字节显存原样发出来，**不做任何图片编码**，
+BMP/PNG 都在 PC 端生成。协议
 
 ```text
 OLEDS <页> <段> <64 个 hex 字符>     # 8 页 x 4 段，每段 32 字节
 OLEDS end
 ```
 
-⚠️ **必须 32 字节/次、调 32 次**，这一点是实测撞出来的，别"优化"成整页或整帧：
+⚠️ **必须 32 字节/次、调 32 次**，这一点是实测撞出来的，别"优化"成整页或整帧
 
 | 粒度 | 结果 |
 |---|---|
@@ -99,17 +99,17 @@ OLEDS end
 | 每页 128 字节（256 hex/行） | 撞 `CMD_IO_LINE_SIZE = 256`，整行被截成短行 |
 | 每段 32 字节（64 hex/行） | ✅ 稳定 |
 
-原因有两层：`CMD_Printf()` 内部 `vsnprintf` 到 **256 字节**的行缓冲，
+原因有两层`CMD_Printf()` 内部 `vsnprintf` 到 **256 字节**的行缓冲，
 超出就截断；`CMD_IO_STDOUT_SIZE` 只有 **512 字节**，满了 `CMD_IO_Append`
 会**静默丢弃**后面所有内容。32 字节/行只有约 80 字符，离两个上限都远。
 
-`CMD_IO_Flush()` 也不能随便在命令中间调——它是"先送后清"，
+`CMD_IO_Flush()` 也不能随便在命令中间调，它是"先送后清"，
 在一行中间调等于把半行单独发走，PC 端按行解析会整段丢弃。
 现在的写法是每条命令只输出一行，由 `CMD_StrProcess()` 结束时统一 flush。
 
 ### 1.3 分层规则
 
-依赖关系是单向的，上层可以调用下层，下层不得反向引用：
+依赖关系是单向的，上层可以调用下层，下层不得反向引用
 
 ```text
 User  →  Middleware/Command  →  Board/Hardware  →  Board/System  →  HAL / CMSIS
@@ -164,13 +164,13 @@ bash Project/CMake/build_check.sh      # 在工程根目录执行
 # 产物：Project/CMake/obj/firmware.elf
 ```
 
-构建参数如下：
+构建参数如下
 
 | 项 | 设置 |
 |---|---|
 | 工程根 | `ROOT` 由脚本位置退三级定位（脚本位于 `Project/CMake/`） |
 | 公共编译 | `-mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard` |
-| 优化 | `-O1`；Keil 侧对应 `<Optim>2</Optim>`（MDK 的 `<Optim>` 是 1 基：1 = -O0，2 = -O1）。两侧对齐只为便于比对尺寸，-O0 下功能同样正常 |
+| 优化 | `-O1`；Keil 侧对应 `<Optim>2</Optim>`（MDK 的 `<Optim>` 是 1 基，1 = -O0，2 = -O1）。两侧对齐只为便于比对尺寸，-O0 下功能同样正常 |
 | C | `-std=c11`（Keil 侧用的是 `-std=c99`，最终镜像因此差 80 字节，功能等价） |
 | C++ | `-std=c++17 -fno-exceptions -fno-rtti -fno-threadsafe-statics` |
 | 编码 | `-Wno-invalid-source-encoding`，屏蔽 GBK 字面量告警，生成码不受影响 |
@@ -183,7 +183,7 @@ HAL 源文件按 `Libraries/STM32F4xx_HAL_Driver/Src/*.c` 通配编译，因此�
 
 `build_check.sh` **只产出 elf，不生成 bin**。串口 ISP 用的是
 `Project/CMake/obj/firmware.bin`，忘记转换就会把上一版固件烧进去，而流程上不会有任何报错，
-只有「烧完行为没变」这一个现象。烧录前先补这一步：
+只有烧完行为没变这一个现象。烧录前先补这一步
 
 ```bash
 cd Project/CMake/obj
@@ -204,7 +204,7 @@ Keil 一链接就报 `L6218E: Undefined symbol ...`，现象很像"函数忘了�
 加文件时 `<FileType>` 填 `1` 表示 C、`8` 表示 C++；头文件不用登记。
 
 不打开 GUI 也能校验工程完整性（`-j0` 静默，退出码 0 = 无错无警），但**这条命令只能由用户在
-本机执行**：它会重写 `Objects/`、`Project.axf`、`Project_Target.dep` 与 `build.log`，而
+本机执行** 它会重写 `Objects/`、`Project.axf`、`Project_Target.dep` 与 `build.log`，而
 `Project/MDK-ARM/` 整个目录按 AGENTS.md 约束 37 属于只读区，AI 不得代跑。
 
 ```bash
@@ -213,7 +213,7 @@ cd Project/MDK-ARM
 ```
 
 工程设置（器件型号、宏定义、文件分组、优化级别）同样由用户在 Keil GUI 里维护，
-AI 只读不写。要确认这些设置当前是什么，**读**上次编译留下的产物即可：
+AI 只读不写。要确认这些设置当前是什么，**读**上次编译留下的产物即可
 
 | 想知道 | 看哪里 |
 |---|---|
@@ -221,7 +221,7 @@ AI 只读不写。要确认这些设置当前是什么，**读**上次编译留�
 | 上次编译结果与代码尺寸 | `build.log` 末尾的 `- 0 Error(s)` 与 `Program Size: Code=... RO-data=...` |
 | 链接信息（各段大小、调用的库函数） | `Objects/Project.htm` |
 
-**优化级别**：`build_check.sh` 用 `-O1`，`.uvprojx` 里对应 `<Optim>2</Optim>`（MDK 该字段从 1 开始计数，
+**优化级别** `build_check.sh` 用 `-O1`，`.uvprojx` 里对应 `<Optim>2</Optim>`（MDK 该字段从 1 开始计数，
 `1` 就是 `-O0`）。
 
 ### 3.3 CMake 目录中的其它资产
@@ -234,7 +234,7 @@ AI 只读不写。要确认这些设置当前是什么，**读**上次编译留�
 | `cmd_verify.py` | 串口命令回归测试 |
 | `uart_dma_verify.py` | 串口 DMA 通路端到端比对 |
 | `imu_verify.py` | IMU 读数抽查 |
-| `att_probe.py` | 姿态角与磁力计诊断：看模式/磁场/扫描总线，可切 6 轴或 9 轴并连续采样 |
+| `att_probe.py` | 姿态角与磁力计诊断，看模式/磁场/扫描总线，可切 6 轴或 9 轴并连续采样 |
 | `isp_flash.py` | 调试探针不可用时的串口 ISP 烧录 |
 | `*.tcl` | OpenOCD 现场探针脚本 |
 | `obj/` | 编译输出目录 |
@@ -252,7 +252,7 @@ AI 只读不写。要确认这些设置当前是什么，**读**上次编译留�
 
 ### 3.5 烧录
 
-正常路径使用 SWD：
+正常路径使用 SWD
 
 ```bash
 /d/OpenOCD/xpack-openocd-0.12.0-7/bin/openocd.exe \
@@ -261,13 +261,13 @@ AI 只读不写。要确认这些设置当前是什么，**读**上次编译留�
   -c "program Project/CMake/obj/firmware.elf verify reset exit"
 ```
 
-调试探针无法枚举时，可改用 COM7 + ST 系统 bootloader（AN3155）通过串口烧录：
+调试探针无法枚举时，可改用 COM7 + ST 系统 bootloader（AN3155）通过串口烧录
 
 ```bash
 python Project/CMake/isp_flash.py COM7 115200
 ```
 
-串口 ISP 的实现要点：串口参数为 8 数据位、偶校验、1 停止位；进入 bootloader 需要
+串口 ISP 的实现要点，串口参数为 8 数据位、偶校验、1 停止位；进入 bootloader 需要
 `RTS = 1` 拉高 BOOT0 后再用 `DTR` 产生复位脉冲；扩展擦除命令的载荷为 `FF FF 00`，
 该命令只在擦除完成后返回一次 ACK；`GET` 命令返回 N+1 字节，需完整读空后再继续。
 擦除为全片擦除，执行前应确认可用的 bin 文件已就绪。
@@ -278,7 +278,7 @@ python Project/CMake/isp_flash.py COM7 115200
 
 ### 4.1 初始化顺序
 
-`Board_Init()` 位于 `Board/System/bsp_system.c`，按固定顺序完成时钟与全部板载外设初始化：
+`Board_Init()` 位于 `Board/System/bsp_system.c`，按固定顺序完成时钟与全部板载外设初始化
 
 ```c
 HAL_Init();            /* SysTick 1 ms */
@@ -311,17 +311,17 @@ CMD_Init();            /* 命令运行时与业务命令表 */
 CMD_PortInit();        /* 清空接收 FIFO，不注册中断回调 */
 ```
 
-其中三条顺序约束不可调整：`Imu_Init()` 必须在 `SoftI2C_Init()` 之后；
+其中三条顺序约束不可调整`Imu_Init()` 必须在 `SoftI2C_Init()` 之后；
 `CMD_Init()` 与 `CMD_PortInit()` 必须在 `UART_Init()` 之后；
 `Ultrasonic_Init()` 依赖 `DWT_Init()` 提供的微秒延时。
 
-板级初始化只管「硬件可用」，业务怎么跑由 `ProgramTask_Init()` 决定：舵机回中、
+板级初始化只管硬件可用，业务怎么跑由 `ProgramTask_Init()` 决定，舵机回中、
 前照灯默认亮度、以及全部任务的注册都放在这里。两层分开的好处是换业务时不必动
 `Board_Init()`，而 `Board_Init()` 也永远不需要知道任务的存在。
 
 ### 4.2 调度模型
 
-`User/main.c` 只做三件事：初始化、启动节拍、把剩余时间让给调度器。
+`User/main.c` 只做三件事，初始化、启动节拍、把剩余时间让给调度器。
 
 ```c
 int main(void)
@@ -333,10 +333,10 @@ int main(void)
 }
 ```
 
-`TIM7_IRQHandler()` 里只有一个动作 `Task_Tick()`：推进普通任务的计时，并就地执行到期的
+`TIM7_IRQHandler()` 里只有一个动作 `Task_Tick()`，推进普通任务的计时，并就地执行到期的
 硬实时任务。控制类逻辑因此不再与串口打印、OLED 刷屏争抢主循环时间。
 
-任务按运行上下文分成两组：
+任务按运行上下文分成两组
 
 | 类型 | 上下文 | 周期 | 任务 | 内容 |
 |---|---|---|---|---|
@@ -345,25 +345,25 @@ int main(void)
 | 普通 | 主循环 | 10 ms | Cmd | `CMD_Task()`、`Ultrasonic_Process()`、`Chassis_PollReport()` |
 | 普通 | 主循环 | 20 ms | Key | `Key_Tick()` + `App_KeyPoll()` |
 | 普通 | 主循环 | 20 ms | Beep | `Beep_Tick()` |
-| 普通 | 主循环 | 20 ms | Pad | `AppPad_Step()` 手柄遥控：解锁状态机 + 底盘/机械臂/灯光下发 |
+| 普通 | 主循环 | 20 ms | Pad | `AppPad_Step()` 手柄遥控，解锁状态机 + 底盘/机械臂/灯光下发 |
 | 普通 | 主循环 | 100 ms | Display | `US_RefreshDisplay()`、心跳 LED |
 
-`Display` 内部再分频：3 次（约 300 ms）刷一次屏，5 次（约 500 ms）翻转一次 LED1，
+`Display` 内部再分频，3 次（约 300 ms）刷一次屏，5 次（约 500 ms）翻转一次 LED1，
 出现新按键事件时立即刷新。硬实时任务数量上限固定为 2（`TASK_HARD_REAL_TIME_MAX_COUNT`），
 回调返回 `Task_Delay(0)` 表示周期保持不变。
 
-节拍抖动是这次重构的直接收益：改由 TIM7 驱动前，底盘节拍实测在 20~24 ms 之间跳动
+节拍抖动是这次重构的直接收益，改由 TIM7 驱动前，底盘节拍实测在 20~24 ms 之间跳动
 并伴有 2.4 ms 尖峰；改由 TIM7 驱动后抖动收敛到 2 µs（19998~20002 µs），
 速度环的积分步长因此稳定。
 
 ### 4.3 中断上下文的约束
 
-`Safety_Step()` 与 `Chassis_Step()` 及其下游代码运行在 TIM7 中断里，因此：
+`Safety_Step()` 与 `Chassis_Step()` 及其下游代码运行在 TIM7 中断里，因此
 
 - 不得阻塞等待，也不得直接调用串口输出。校准报告由状态机写进内部缓冲，
   主循环的 `Chassis_PollReport()` 负责真正发出。
 - 安全状态机不再自计时，急停按住时长按固定 5 ms 累加，调用周期必须严格保持。
-- 底盘节拍只保留下限保护：间隔不足半个周期（`CHASSIS_TICK_MIN_US`）时忽略，防止重复调用。
+- 底盘节拍只保留下限保护，间隔不足半个周期（`CHASSIS_TICK_MIN_US`）时忽略，防止重复调用。
 - 耗时可能超过周期一半的计算不要放进硬实时任务，否则会挤占 1 ms 节拍本身的裕量。
 
 ---
@@ -373,11 +373,11 @@ int main(void)
 1. 静态全局变量用 `s_` 前缀加大驼峰，外部全局变量用 `g_` 前缀。
 2. 结构体、枚举、联合体使用大驼峰加 `_T` 后缀，typedef 保留 `__` 前缀，
    例如 `typedef struct __Xxx_T { ... } Xxx_T;`；枚举值全部大写。
-3. 函数命名为「模块名_动宾短语」，下划线不超过两个，例如 `Motor_SetPWM`。
+3. 函数命名为模块名_动宾短语，下划线不超过两个，例如 `Motor_SetPWM`。
 4. 宏全大写，文件名小写下划线，目录名首字母大驼峰，缩写可全大写。
 5. 形参与局部变量使用小驼峰；函数指针类型以 `Callback` 结尾。
 6. 函数文档注释写在 `.c` 文件中，按 `@brief`、`@param`、`@retval`、`@note` 四段描述。
-7. 头文件顺序为：引用、`extern "C"` 判断、宏、类型定义、函数声明、外部变量声明。
+7. 头文件顺序为，引用、`extern "C"` 判断、宏、类型定义、函数声明、外部变量声明。
 8. 注释写在代码段内部，每组代码前说明用途，组间留空行。
 9. 指针判空统一写作 `if (ptr != NULL)`。
 
@@ -391,7 +391,7 @@ int main(void)
 
 ### 6.1 外设封装（`bsp_periph`）
 
-对 HAL 的寄存器级操作做了统一封装，避免在各驱动里重复书写时钟使能与 NVIC 配置：
+对 HAL 的寄存器级操作做了统一封装，避免在各驱动里重复书写时钟使能与 NVIC 配置
 
 ```c
 BSP_GPIO_Init(port, pin, OUT_PP);                        /* 普通模式 */
@@ -409,7 +409,7 @@ GPIO 模式枚举 `GPIO_MODE_T` 覆盖输入（含浮空、上下拉、中断触
 ### 6.2 时间基准（`bsp_timer` / `bsp_dwt`）
 
 毫秒级计时使用 `HAL_GetTick()`，通过 `Timer_GetDiffMs()` 求差，该函数内部处理计数器回绕；
-微秒级计时与延时使用 DWT 周期计数器：
+微秒级计时与延时使用 DWT 周期计数器
 
 ```c
 uint32_t Timer_GetDiffMs(uint32_t startTick);
@@ -422,7 +422,7 @@ uint32_t DWT_GetDiffUs(uint32_t startTick);
 
 ### 6.3 环形 FIFO（`bsp_fifo`）
 
-提供字节流与元素流的统一缓冲实现，串口收发、命令解析均基于它：
+提供字节流与元素流的统一缓冲实现，串口收发、命令解析均基于它
 
 ```c
 void     FIFO_Init(FIFO_T *fifo, uint8_t *buffer, uint32_t elementSize, uint32_t elementCount);
@@ -435,37 +435,37 @@ void     FIFO_Clear(FIFO_T *f);
 ```
 
 `FIFO_GetBuffer()` 按索引窥视数据而不出队，`FIFO_MoveBuffer()` 在确认帧完整后再推进读指针，
-二者配合可实现「先判断、后消费」的解析流程。
+二者配合可实现先判断、后消费的解析流程。
 
 ### 6.4 按键状态机（`bsp_key_sm`）
 
-状态机负责消抖与手势识别，不直接访问 GPIO：通过 `inputFunc` 回调读取电平，
+状态机负责消抖与手势识别，不直接访问 GPIO，通过 `inputFunc` 回调读取电平，
 因此可以脱离硬件进行逻辑测试。
 
-状态迁移分为单击与双击两条路径：
+状态迁移分为单击与双击两条路径
 
 ```text
 IDLE → CLICK_DELAY → CLICK → LONG_PRESS
 IDLE → DOUBLE_CLICK_DELAY_DOWN → DOUBLE_CLICK_WAIT → DOUBLE_CLICK_DELAY_UP → DOUBLE_CLICK
 ```
 
-时间参数定义在文件开头的宏中：消抖 20 ms、双击超时 500 ms、长按 1500 ms、连击间隔 50 ms。
+时间参数定义在文件开头的宏中，消抖 20 ms、双击超时 500 ms、长按 1500 ms、连击间隔 50 ms。
 按键任务以 20 ms 周期调用，与 20 ms 消抖窗口同一量级，不会漏掉单击；
 更长的时间判断都由状态机内部累计时间差完成，与采样频率无关。
 
-事件以位标志形式给出：`CLICK 0x01`、`DOUBLE_CLICK 0x02`、`LONG_PRESS 0x04`、
+事件以位标志形式给出`CLICK 0x01`、`DOUBLE_CLICK 0x02`、`LONG_PRESS 0x04`、
 `REPEAT 0x08`、`PRESS 0x10`、`RELEASE 0x20`。
 
 ---
 
 ## 7 串口子系统
 
-四路逻辑串口与物理外设的对应关系为：`COM1` = USART1（USB1）、`COM2` = USART2（蓝牙）、
+四路逻辑串口与物理外设的对应关系为`COM1` = USART1（USB1）、`COM2` = USART2（蓝牙）、
 `COM3` = UART5（雷达）、`COM4` = USART3（USB3）。引脚定义见 `01-stm32-hardware.md` 第 2 节。
 
 ### 7.1 接收通路
 
-接收采用循环 DMA 加软件 FIFO，接收流启动后不再重启：
+接收采用循环 DMA 加软件 FIFO，接收流启动后不再重启
 
 ```text
 UART 接收 → DMA_CIRCULAR(256 B) → HT / TC / IDLE 事件
@@ -480,7 +480,7 @@ UART 接收 → DMA_CIRCULAR(256 B) → HT / TC / IDLE 事件
 
 ### 7.2 发送通路
 
-发送采用 FIFO 加 DMA，由传输完成中断续发：
+发送采用 FIFO 加 DMA，由传输完成中断续发
 
 1. `UART_SendArray()` 将数据写入 TX FIFO(512 B)，随后启动 256 B 的 DMA 传输；
 2. DMA 传输完成中断清除忙标志，调用 `UART_ProcessTx()` 继续发送剩余数据；
@@ -508,7 +508,7 @@ uint8_t  UART_IsReceivedString(UartPort_T comX, const char *string);   /* 只判
 
 ### 7.4 使用约束
 
-发送接口在 FIFO 满时会先判断当前是否处于中断上下文（`__get_IPSR() != 0`）：
+发送接口在 FIFO 满时会先判断当前是否处于中断上下文（`__get_IPSR() != 0`）
 若在中断中则直接丢弃并计入 `TxDroppedBytes`，避免在中断里忙等造成整机卡死。
 这一保护只用于规避死锁，中断中不应执行大段打印。
 
@@ -520,27 +520,27 @@ uint8_t  UART_IsReceivedString(UartPort_T comX, const char *string);   /* 只判
 
 | 文件 | 职责 |
 |---|---|
-| `cmd.c` | C 入口：`CMD_Init()`、`CMD_Task()`、`CMD_ProcessDFA()` |
-| `cmd_runtime.cpp` | C++ 运行时：解析状态机、内存池封装、命令分发表 |
+| `cmd.c` | C 入口`CMD_Init()`、`CMD_Task()`、`CMD_ProcessDFA()` |
+| `cmd_runtime.cpp` | C++ 运行时，解析状态机、内存池封装、命令分发表 |
 | `cmd_hex_parser.cpp` / `cmd_string_parser.cpp` | HEX 与字符串两种协议的解析器 |
 | `cmd_hex.c` / `cmd_string.c` | 框架级公共实现（组包、分词、帮助信息） |
-| `cmd_port.c` | 串口适配层：`CMD_IO_UartSink()` 把两条流回显到 UART；`CMD_SendArray()` 走 HEX 通道 |
-| `cmd_io.c` / `cmd_io.h` | stdout/stderr 双缓冲：每口 stdout 512 B + stderr 256 B，sink 可替换，零硬件依赖 |
+| `cmd_port.c` | 串口适配层`CMD_IO_UartSink()` 把两条流回显到 UART；`CMD_SendArray()` 走 HEX 通道 |
+| `cmd_io.c` / `cmd_io.h` | stdout/stderr 双缓冲，每口 stdout 512 B + stderr 256 B，sink 可替换，零硬件依赖 |
 | `cmd_user_hex.c` | 业务 HEX 命令表（已实现 0x01~0x0E，见 §8.5） |
 | `cmd_user_string.c` | 业务字符串命令表（28 条）；`CMD_StrBaseInit()` 再注册 `list`/`help`/`test`，**合计 31 条** |
 | `cmd_config.h` | 串口数量、`CMD_STR_MAX_REG_COUNT = 40`、错误码（含 `CMD_HEX_ERROR_ARM_BASE`） |
-| `Middleware/Allocator/pool.c/.h` | TLSF 内存池：固定缓冲区、O(1) 分配释放、块头 8 字节；独立编译单元 |
+| `Middleware/Allocator/pool.c/.h` | TLSF 内存池，固定缓冲区、O(1) 分配释放、块头 8 字节；独立编译单元 |
 | `Middleware/Felis/` + `generated/` | Felis 脚本引擎与 HareParse 生成的 IELR(1) 解析器。**已编进固件**（7 个单元），但 `Board_Init()` 目前不调 `FL_Init()`，`sh_*` 兼容头也没被 `cmd_*` 包含，所以现在只占 Flash 不提供服务。代价见 §11 的尺寸说明 |
 
 ### 8.2 前台解析架构
 
-命令的解析与执行都发生在主循环，而不在串口中断中。这一取舍来自实际约束：
+命令的解析与执行都发生在主循环，而不在串口中断中。这一取舍来自实际约束
 F4 的接收完成回调运行在 DMA/IDLE 中断上下文，而命令回复走 `CMD_Printf()`；
 当回复长度超过 TX FIFO（512 B，`help` 单次约 2 KB）时，发送接口需要在中断内等待 FIFO 腾空，
 而 TX DMA 完成中断与串口中断同优先级、无法抢占，`HAL_GetTick()` 也随之停止，
 最终导致整机停在中断中。
 
-因此模块划分为三个入口：
+因此模块划分为三个入口
 
 ```text
 CMD_PortInit()    清空已开启命令解析的串口 RX FIFO，不注册中断回调
@@ -550,7 +550,7 @@ CMD_Task()        CMD_PortProcess() + CMD_RuntimePoll() + 刷新统计
 
 接收架构本身未变，仍是循环 DMA 加 HT/TC/IDLE 事件与软件 FIFO，区别只在于解析位置。
 
-输出侧改为两条流：`CMD_Printf()` 写 stdout 缓冲、`CMD_PrintErr()` 写 stderr 缓冲，
+输出侧改为两条流`CMD_Printf()` 写 stdout 缓冲、`CMD_PrintErr()` 写 stderr 缓冲，
 `CMD_StrProcess()` 在命令执行前调 `CMD_IO_Begin()` 清空、执行后调 `CMD_IO_Flush()` 一次性交给 sink。
 默认 sink（`CMD_IO_UartSink()`）把两条流都回显到同一个串口；错误码回显、参数错误、
 拒绝与失败提示走 stderr，正常结果与帮助文本走 stdout。缓冲满时按字节截断并保留零结尾，
@@ -580,12 +580,12 @@ CMD_Task()        CMD_PortProcess() + CMD_RuntimePoll() + 刷新统计
 | 按键 | `key`、`keyclr` |
 
 `arm`、`motor`、`enc`、`imu` 注册时使用变参形式，可同时接受一个或两个参数。
-机械臂关节序号与总线 ID 一致，均为 1 起始：1 为底座（0~90 度）、2~4 为肩肘腕（不限幅）、
+机械臂关节序号与总线 ID 一致，均为 1 起始，1 为底座（0~90 度）、2~4 为肩肘腕（不限幅）、
 5 为爪子（0~75%）。`pulse` 命令绕过关节映射直接按 ID 下发，用于确认物理 ID。
 
 ### 8.5 HEX 命令
 
-帧格式：`0x55 0xAA` + `commandId` + `funcId` + 2 字节长度 + 8 字节时间戳 + payload
+帧格式`0x55 0xAA` + `commandId` + `funcId` + 2 字节长度 + 8 字节时间戳 + payload
 + CRC32 + `0xFFFE`。多字节字段一律**大端**。
 
 | commandId | 功能 | 请求 payload | 成功响应 |
@@ -594,21 +594,21 @@ CMD_Task()        CMD_PortProcess() + CMD_RuntimePoll() + 刷新统计
 | `0x02` | 设置时间基准 | 空（帧头带 64 位毫秒） | OK |
 | `0x03` | 查询板级状态 | 空 | DATA 52 字节 |
 | `0x04` | 周期广播状态帧 | 空（由 `bcast` 或 `0x0E` 开启） | DATA 52 字节 |
-| `0x05` | 设置底盘速度 | 8 字节：`>f` lineMps + `>f` angularRps | OK |
+| `0x05` | 设置底盘速度 | 8 字节`>f` lineMps + `>f` angularRps | OK |
 | `0x06` | 查询状态帧 | 空（与 0x04 同一份） | DATA 52 字节 |
-| `0x07` | 机械臂移动到坐标 | 8 字节：`>f` xMm + `>f` zMm | OK |
+| `0x07` | 机械臂移动到坐标 | 8 字节`>f` xMm + `>f` zMm | OK |
 | `0x08` | 机械臂回零 | 空 | OK |
-| `0x09` | 夹爪开合 | 1 字节：0~75 % | OK |
-| `0x0A` | 夹爪旋转 | 4 字节：`>f` 度（-90~90） | OK |
+| `0x09` | 夹爪开合 | 1 字节，0~75 % | OK |
+| `0x0A` | 夹爪旋转 | 4 字节`>f` 度（-90~90） | OK |
 | `0x0B` | 里程与航向清零 | 空 | OK |
 | `0x0C` | 安全与底盘诊断 | 空 | DATA 20 字节 |
-| `0x0D` | 外设控制 | 5 字节：dev + 3 参数 + 1 保留 | OK |
-| `0x0E` | 设置广播周期 | 2 字节：`>H` 间隔 ms（0 = 关） | OK |
+| `0x0D` | 外设控制 | 5 字节，dev + 3 参数 + 1 保留 | OK |
+| `0x0E` | 设置广播周期 | 2 字节`>H` 间隔 ms（0 = 关） | OK |
 | `0x0F` | 紧急停车 | 空 | OK |
 
-**funcId**：`0` = OK，`1` = ERROR（payload 1 字节错误码），`2` = DATA。
+**funcId** `0` = OK，`1` = ERROR（payload 1 字节错误码），`2` = DATA。
 
-**错误码**：
+**错误码** 
 
 | 码 | 含义 |
 |---|---|
@@ -619,13 +619,13 @@ CMD_Task()        CMD_PortProcess() + CMD_RuntimePoll() + 刷新统计
 | `0x05` | 参数非法（NaN / 越界） |
 | `0x10~0x18` | 机械臂逆解失败，具体值 = `0x10 + ArmStatus_T` |
 
-`0x10~0x18` 这档是给 `0x07` / `0x0A` 用的：上位机能直接区分「x 太小会撞车体」
+`0x10~0x18` 这档是给 `0x07` / `0x0A` 用的，上位机能直接区分x 太小会撞车体
 「超出可达半径」「大臂超限」，不必去解析字符串日志。`ArmStatus_T` 定义见 `bsp_arm.h`。
 
-`0x0F` 紧急停车与 `0x05` 发 `(0, 0)` 的区别：不进 HOST 控制源（LOCAL 的 `motor` 仍可用）、
+`0x0F` 紧急停车与 `0x05` 发 `(0, 0)` 的区别，不进 HOST 控制源（LOCAL 的 `motor` 仍可用）、
 不吃安全闸（任何状态都允许停车），且 HEX 帧不经过命令队列，脚本卡死时仍能生效。
 
-**52 字节状态帧**（`0x03` / `0x04` / `0x06` 共用，前 12 字节与旧固件完全一致）：
+**52 字节状态帧**（`0x03` / `0x04` / `0x06` 共用，前 12 字节与旧固件完全一致）
 
 | 偏移 | 字段 | 类型 | 单位 |
 |---|---|---|---|
@@ -645,9 +645,9 @@ CMD_Task()        CMD_PortProcess() + CMD_RuntimePoll() + 刷新统计
 | 44..47 | IMU roll | float | 度 |
 | 48..51 | IMU pitch | float | 度 |
 
-带宽：52 字节成帧约 66 字节 ≈ 5.7 ms @115200。20 Hz 占 11%，50 Hz 已到 29%，别报更密。
+带宽，52 字节成帧约 66 字节 ≈ 5.7 ms @115200。20 Hz 占 11%，50 Hz 已到 29%，别报更密。
 
-**20 字节诊断帧（`0x0C`）**：
+**20 字节诊断帧（`0x0C`）** 
 
 | 偏移 | 字段 | 类型 | 说明 |
 |---|---|---|---|
@@ -659,9 +659,9 @@ CMD_Task()        CMD_PortProcess() + CMD_RuntimePoll() + 刷新统计
 | 16..17 | 广播间隔 | uint16 | ms，0 = 未开启 |
 | 18..19 | 急停长按门限 | uint16 | ms，解除需连续按住多久（常量 1500） |
 
-这一帧是现场判「车为什么不动」的第一站：使能、急停、控制源三个状态一次拿全。
+这一帧是现场判车为什么不动的第一站，使能、急停、控制源三个状态一次拿全。
 
-**外设控制（`0x0D`）**，payload `[dev][p1][p2][p3][p4]`，`p4` 保留：
+**外设控制（`0x0D`）**，payload `[dev][p1][p2][p3][p4]`，`p4` 保留
 
 | dev | 设备 | p1 | p2 | p3 |
 |---|---|---|---|---|
@@ -670,14 +670,14 @@ CMD_Task()        CMD_PortProcess() + CMD_RuntimePoll() + 刷新统计
 | 2 | 尾灯颜色 | R | G | B（切到 CUSTOM 常亮） |
 | 3 | 尾灯模式 | 0 灭 / 1 自动 / 2 自定义 | — | — |
 
-尾灯必须走 `RearLight_SetColor()` 而不是直接写 `WS2812_SetAll()`：后者会被 20 ms 的
-自动模式任务立刻覆盖，现象是「设了颜色一秒就没了」。
+尾灯必须走 `RearLight_SetColor()` 而不是直接写 `WS2812_SetAll()`，后者会被 20 ms 的
+自动模式任务立刻覆盖，现象是设了颜色一秒就没了。
 
-**机械臂四条命令不吃电机安全闸**，与字符串 `arm` 保持一致——急停的设计是只锁底盘电机、
+**机械臂四条命令不吃电机安全闸**，与字符串 `arm` 保持一致，急停的设计是只锁底盘电机、
 不断舵机（断力会让机械臂自由下落，比保持更危险）。要让机械臂停，用 `0x08` 回零或断电。
 
-**可达域 ≠ `ARM_X_MIN/MAX` / `ARM_Z_MIN/MAX`**：那四个数只是**输入编辑范围**。实际可达性由
-`Arm_SolveIk()` 按「剥掉 L3 后的腕点」判定：
+**可达域 ≠ `ARM_X_MIN/MAX` / `ARM_Z_MIN/MAX`** 那四个数只是**输入编辑范围**。实际可达性由
+`Arm_SolveIk()` 按剥掉 L3 后的腕点判定
 
 ```
 xw = x - L3*cos(alpha)      zw = z - L3*sin(alpha)
@@ -686,7 +686,7 @@ d  = sqrt(xw*xw + zw*zw)    要求 30 <= d <= 180 (mm)
 
 而 `alpha` 只能取 `s_AlphaPrefer` 里的九档（-45° ~ +30°），**不含竖直 90°**。所以 `z = 360`
 只有竖直姿态才成立，实测可达 z 上限约 **270**（需配合 x ≈ 156 才有多档姿态可选）。
-反例：`(100, 300)` 在编辑范围内，九档姿态算出的 `d` 都在 217~490，必然回 `ARM_ERR_TOO_FAR`。
+反例`(100, 300)` 在编辑范围内，九档姿态算出的 `d` 都在 217~490，必然回 `ARM_ERR_TOO_FAR`。
 上位机做轨迹规划必须按上式筛点，不能把 X/Z 范围当矩形可达域用。
 
 ### 8.6 运行时统计
@@ -705,7 +705,7 @@ extern CmdRuntimeStats_T g_CMD_RuntimeStats;
 
 ### 8.7 移植要点
 
-新增或替换中间件时，需要同步两处：`cmd_config.h` 中的 `CMD_COM_COUNT` 必须等于
+新增或替换中间件时，需要同步两处`cmd_config.h` 中的 `CMD_COM_COUNT` 必须等于
 `bsp_uart.h` 中的 `COM_COUNT`，`cmd.c` 中有静态断言校验；`cmd_string.c` 依赖
 `bsp_system.c` 提供的 `String_CompareWithoutCase()`。
 

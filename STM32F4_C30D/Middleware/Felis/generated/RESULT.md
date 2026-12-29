@@ -26,7 +26,7 @@
 | ACTION 表项数 | 1210 |
 | GOTO 转移数 | 609 |
 
-未发生拆分：该文法的 LALR 表已无未消解冲突，IELR 表与 LALR 等价。
+未发生拆分，该文法的 LALR 表已无未消解冲突，IELR 表与 LALR 等价。
 
 ## 产物文件
 
@@ -62,7 +62,7 @@ cmake --build build
 printf '%s\n' '<符合文法的语言>' | ./build/parser_demo
 ```
 
-也可以直接调用编译器整体编译（main.c 是演示程序，不需要时删掉即可）：
+也可以直接调用编译器整体编译（main.c 是演示程序，不需要时删掉即可）
 
 ```sh
 gcc -std=c99 -Wall -Wextra -O2 *.c -lm -o parser_demo
@@ -76,16 +76,16 @@ gcc -std=c99 -Wall -Wextra -O2 *.c -lm -o parser_demo
 语义值类型 `FelisValue_T`、栈操作与内存管理全部由 `parser_user.h`
 （即 `%code … %endcode`）提供。生成器只把语义动作按普通 C 表达式翻译。
 
-- 语义值：`FelisValue_T` 由你定义；没写 `%code … %endcode` 时生成器补
+- 语义值`FelisValue_T` 由你定义；没写 `%code … %endcode` 时生成器补
   `typedef int FelisValue_T;`。按值拷贝，运行时不管释放。
-- 语法树（`%tree`）：节点是 `FelisTree_T`，树的分配走 `malloc` /
+- 语法树（`%tree`），节点是 `FelisTree_T`，树的分配走 `malloc` /
   `realloc` / `free`，用 `Felis_TreeFree()` 释放整棵树。
-- 语义值内存：由你的 `%code … %endcode` 负责（例如在动作里 malloc 的缓冲区）。
-- 清零 / 拷贝：生成代码里的每一处都走 `PARSER_MEMSET` / `PARSER_MEMCPY`
+- 语义值内存，由你的 `%code … %endcode` 负责（例如在动作里 malloc 的缓冲区）。
+- 清零 / 拷贝，生成代码里的每一处都走 `PARSER_MEMSET` / `PARSER_MEMCPY`
   两个宏，缺省兜底成 `<string.h>` 的 `memset` / `memcpy`；在 `%code … %endcode`
   里先 `#define` 同名宏（或编译期 `-D`）就能换成自己的实现。
 
-建议在 `%code … %endcode` 中提供（都是可选的，按需选用）：
+建议在 `%code … %endcode` 中提供（都是可选的，按需选用）
 
 ```c
 typedef int FelisValue_T;                     /* 语义值类型（缺省 int） */
@@ -111,7 +111,7 @@ typedef int FelisValue_T;                     /* 语义值类型（缺省 int）
 
 ## 正则兼容性与执行引擎
 
-目标：<code>c</code>；全部显式规则可配置共享预算：是。
+目标，<code>c</code>；全部显式规则可配置共享预算，是。
 
 仅分析显式 token/identifier/commit/trivia 正则，不替代目标编译器或原生库的语法检查。
 

@@ -1,17 +1,17 @@
 # 09 Felis 未实现部分与扩展设想
 
-> **定位**：Felis 脚本语言中**尚未实现**的命令与特性，以及实现时需要留意的前提。
-> **读者**：想扩展脚本引擎的人。
-> **状态**：本文描述的内容**代码里没有**，除非另注。已实现的完整参考见
+> **定位** Felis 脚本语言中**尚未实现**的命令与特性，以及实现时需要留意的前提。
+> **读者** 想扩展脚本引擎的人。
+> **状态** 本文描述的内容**代码里没有**，除非另注。已实现的完整参考见
 > [08-felis-scripting.md](08-felis-scripting.md)。
-> **关联**：[08](08-felis-scripting.md) 已实现参考 · [02 §8](02-bsp-architecture.md) 内存预算
+> **关联** [08](08-felis-scripting.md) 已实现参考 · [02 §8](02-bsp-architecture.md) 内存预算
 
 ---
 
 ## 1 未注册的命令
 
 以下命令在早期设计稿里出现过，**`FL_RegisterCommand()` 从未注册过它们**，
-现在调用会报 `unknown command`：
+现在调用会报 `unknown command`
 
 | 命令 | 原始设想 | 为什么没做 |
 |---|---|---|
@@ -22,8 +22,8 @@
 | `strict off` | 关闭静态检查 | 检查成本低，关掉得不偿失 |
 | `tee <file>` | 双目标输出 | 无文件系统 |
 
-**要做 `source` 的话**：得先有存储（Flash 参数区还剩的扇区），
-且要考虑灌入过程中的掉电一致性——不是加个命令就完事。
+**要做 `source` 的话** 得先有存储（Flash 参数区还剩的扇区），
+且要考虑灌入过程中的掉电一致性，不是加个命令就完事。
 
 ## 2 递归与多层嵌套函数
 
@@ -32,7 +32,7 @@
 ### 2.1 为什么卡住
 
 `CallHandler` 执行函数体要把体再 `Compile` 一次，需要**第 3 个编译器槽**。
-每槽约 30 KB：
+每槽约 30 KB
 
 ```
 Inst_T[96]         3.3 KB   (34 B × 96)
@@ -53,13 +53,13 @@ Compiler_T 本体    少量
 | 把 `CFrame_T.src` 改成共享指针 | 每槽省 3 KB | 嵌套块时生命周期难管 |
 | 换更大的 MCU | — | 不现实 |
 
-**方案 1 最现实**：`bc` 只在含循环的程序里分配，且大小 = 实际指令数，
+**方案 1 最现实** `bc` 只在含循环的程序里分配，且大小 = 实际指令数，
 含循环的函数体通常只有十几条指令。但要注意这曾经是碎片化的来源
 （见 [08 §9.5](08-felis-scripting.md)），必须配一个够大的池。
 
 ## 3 表达式与类型的扩展
 
-早期设计稿里有、代码里没有的：
+早期设计稿里有、代码里没有的
 
 | 特性 | 说明 |
 |---|---|
@@ -96,18 +96,18 @@ void FL_Init(void)
 }
 ```
 
-**输出必须走 `CMD_Printf()` / `CMD_PrintErr()`**，不要直接调 `UART_VaListPrintf()`——
+**输出必须走 `CMD_Printf()` / `CMD_PrintErr()`**，不要直接调 `UART_VaListPrintf()`，
 那样 PC 模拟看不见，还会把 stdout/stderr 两条流重新混在一起。
 
 ### 5.2 硬件绑定函数
 
-走 `script_bind.c` 五步：写 `Script_Xxx` → 加进 `s_ScriptFuncs[]` →
+走 `script_bind.c` 五步，写 `Script_Xxx` → 加进 `s_ScriptFuncs[]` →
 补 `bindstub` 桩头 → 补 `test_bind.c` 断言 → `bash Project/Simulation/build_bind.sh`。
 
 ### 5.3 加完必须做的检查
 
-1. 宿主机回归：`python Project/Simulation/test_felis.py`（78 例）
-2. 真机压力测试：`echo` / 函数调用 / 混合各 1000 次，**池 live 必须不变**
+1. 宿主机回归`python Project/Simulation/test_felis.py`（78 例）
+2. 真机压力测试`echo` / 函数调用 / 混合各 1000 次，**池 live 必须不变**
 3. 更新 [08 §2](08-felis-scripting.md) 的命令表
 
 ## 6 语法层未落地的想法
